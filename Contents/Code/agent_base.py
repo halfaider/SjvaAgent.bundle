@@ -114,7 +114,7 @@ class AgentBase(object):
             Log.Exception(str(e))
 
 
-    def send_info(self, module_name, code, title=None):
+    def send_info(self, module_name, code, title=None, media_paths=None):
         try:
             url = self.get_api_url(module_name, "info")
             url = url + "&code={code}".format(
@@ -123,6 +123,8 @@ class AgentBase(object):
             if title is not None:
                 url += '&title=' + String.Quote(title.encode('utf-8'))
             values = {'apikey': self.get_ff_apikey(module_name)}
+            if module_name == 'western' and media_paths:
+                values['media_paths'] = json.dumps(media_paths)
             return AgentBase.my_JSON_ObjectFromURL(url, method="POST", values=values)
         except Exception as e:
             Log.Exception(str(e))

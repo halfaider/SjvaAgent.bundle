@@ -137,7 +137,19 @@ class ModuleJavCensoredBase(AgentBase):
             elif metadata.id.startswith(('C', 'CD', 'CB', 'CT', 'CM', 'CJ')):
                 target_module = 'jav_censored'
 
-            data = self.send_info(target_module, metadata.id)
+            info_options = {}
+            if target_module == 'western':
+                media_paths = []
+                try:
+                    for part in media.all_parts():
+                        path = part.file
+                        if path and path.strip() and path not in media_paths:
+                            media_paths.append(path)
+                except Exception as e:
+                    Log.Exception("Western media parts: %s" % str(e))
+                if media_paths:
+                    info_options['media_paths'] = media_paths
+            data = self.send_info(target_module, metadata.id, **info_options)
             if data is not None and self.is_write_json(media):
                 self.save_info(media, data)
 
