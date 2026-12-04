@@ -208,10 +208,9 @@ def get_folderpath(key):
                 ret['folder'] = tmp_folders[0]
             else:
                 ret['folder'] = '|'.join(tmp_folders)
-            section_id_list = []
-            if Prefs['filename_json'] is not None:
-                section_id_list = Prefs['filename_json'].split(',')
-            if Prefs['filename_json'] == 'all' or section_id in section_id_list:
+            section_ids = (Prefs['filename_json'] or '').strip()
+            section_id_list = [x.strip() for x in section_ids.split(',')]
+            if section_ids == 'all' or section_id in section_id_list:
                 ret['ret'] = 'movie_one_folder'
                 ret['filename'] = data['MediaContainer']['Metadata'][0]['Media'][0]['Part'][0]['file']
 
