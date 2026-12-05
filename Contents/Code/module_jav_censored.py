@@ -194,20 +194,28 @@ class ModuleJavCensoredBase(AgentBase):
 
         ProxyClass = Proxy.Preview
         landscape = None
+        valid_poster_keys = set()
+        valid_art_keys = set()
         if 'thumb' in data and data['thumb'] is not None:
             for item in data['thumb']:
                 if item['aspect'] == 'poster':
+                    valid_poster_keys.add(item['value'])
                     try: metadata.posters[item['value']] = ProxyClass(HTTP.Request(item['value']).content, sort_order=10)
                     except Exception: pass
                 if item['aspect'] == 'landscape':
                     landscape = item['value']
+                    valid_art_keys.add(landscape)
                     try: metadata.art[item['value']] = ProxyClass(HTTP.Request(item['value']).content, sort_order=10)
                     except Exception: pass
 
         if 'fanart' in data and data['fanart'] is not None:
             for item in data['fanart']:
+                valid_art_keys.add(item)
                 try: metadata.art[item] = ProxyClass(HTTP.Request(item).content)
                 except Exception: pass
+
+        metadata.posters.validate_keys(valid_poster_keys)
+        metadata.art.validate_keys(valid_art_keys)
 
         if 'genre' in data and data['genre'] is not None:
             metadata.genres.clear()
