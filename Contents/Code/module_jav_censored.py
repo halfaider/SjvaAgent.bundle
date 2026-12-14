@@ -90,7 +90,7 @@ class ModuleJavCensoredBase(AgentBase):
                 raw_display = item.get('title') if is_western_item else item.get('ui_code')
                 display_name = unicode(raw_display if raw_display is not None else '')
 
-                raw_site = item.get('site') or ('stashdb' if str(item.get('code', '')).startswith('WS') else 'tpdb')
+                raw_site = item.get('site') or item.get('site_key') or None
                 site_name = unicode(raw_site)
 
                 year_val = item.get('year')
