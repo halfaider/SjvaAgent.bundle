@@ -47,7 +47,7 @@ class ModuleJavCensoredBase(AgentBase):
 
     def base_search(self, results, media, lang, manual, keyword, media_path=None):
         try:
-            if manual and media.name is not None and media.name.startswith(('CD', 'CB', 'CT', 'CJ', 'WP', 'WS', 'W')):
+            if manual and media.name is not None and media.name.startswith(('CD', 'CB', 'CT', 'CJ', 'CV', 'CU', 'EU', 'WP', 'WS', 'W')):
                 code = media.name
                 meta = MetadataSearchResult(id=code, name=code, year=1900, score=100, thumb="", lang=lang)
                 results.Append(meta)
