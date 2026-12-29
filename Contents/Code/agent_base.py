@@ -612,7 +612,7 @@ class AgentBase(object):
                     meta_person = meta.new()
                     display_name = self.get(person, 'name_ko', None) or self.get(person, 'name_org', None) or self.get(person, 'name', None)
                     meta_person.name = display_name
-                    meta_person.role = self.get(person, 'name_org', None) or self.get(person, 'role', None)
+                    meta_person.role = self.get(person, 'role', '')
                     meta_person.photo = self.get(person, 'photo', None) or self.get(person, 'thumb', None)
             elif is_primary:
                 meta.clear()
@@ -866,7 +866,7 @@ class AgentBase(object):
                 if display_name:
                     actor = metadata.roles.new()
                     actor.name = display_name
-                    actor.role = item.get('name_org') or item.get('originalname') or item.get('role') or '출연'
+                    actor.role = item.get('role') or ''
                     actor.photo = item.get('thumb') or item.get('photo') or item.get('image')
                 #Log.Debug('%s - %s'% (actor.name, actor.photo))
 
