@@ -118,6 +118,9 @@ class ModuleFtv(AgentBase):
         if yaml_skip and yaml_skip.get('skip_all_seasons'):
             return
 
+        # 같은 시즌으로 바뀌는 폴더가 여럿이면 한 번만 요청
+        season_infos = {}
+
         @parallelize
         def UpdateSeasons():
             index_list = sorted(media.seasons.keys(), key=get_sort_key)
@@ -143,8 +146,10 @@ class ModuleFtv(AgentBase):
                     season_code = '%s_%s' % (metadata.id, media_season_index_for_meta)
                     if isinstance(info_json, dict) and season_code in info_json:
                         season_meta_info = info_json.get(season_code)
+                    elif isinstance(season_infos.get(season_code), dict):
+                        season_meta_info = season_infos.get(season_code)
                     else:
-                        season_meta_info = self.send_info(self.module_name, season_code)
+                        season_meta_info = season_infos[season_code] = self.send_info(self.module_name, season_code)
                         if isinstance(season_meta_info, dict) and is_write_json:
                             self.append_info(media, season_code, season_meta_info)
 
