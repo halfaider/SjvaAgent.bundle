@@ -74,7 +74,8 @@ class AgentShow(Agent.TV_Shows):
                     metadata, media, lang,
                     is_primary=False,
                     preloaded=(plan['filepath_list'], plan['data']),
-                    clean_yaml_media=True
+                    clean_yaml_media=True,
+                    remote_updated=plan['need_remote']
                 )
                 return
             elif plan is not None:
@@ -83,13 +84,14 @@ class AgentShow(Agent.TV_Shows):
                     yaml_mod.update(
                         metadata, media, lang,
                         is_primary=False,
-                        preloaded=(plan['filepath_list'], plan['data'])
+                        preloaded=(plan['filepath_list'], plan['data']),
+                        remote_updated=True
                     )
                 return
 
         self.instance_list[metadata.id[0]].update(metadata, media, lang)
         if yaml_enabled:
-            yaml_mod.update(metadata, media, lang, is_primary=False)
+            yaml_mod.update(metadata, media, lang, is_primary=False, remote_updated=True)
 
 
 

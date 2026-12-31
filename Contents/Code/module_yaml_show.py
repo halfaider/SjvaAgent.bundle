@@ -55,7 +55,7 @@ class ModuleYamlShow(ModuleYamlBase):
 
 
     # 다른 모듈에서 처리한 이후 있는 값들만 덮어씌움.
-    def update(self, metadata, media, lang, is_primary=True, preloaded=None, clean_yaml_media=False):
+    def update(self, metadata, media, lang, is_primary=True, preloaded=None, clean_yaml_media=False, remote_updated=False):
         try:
             if preloaded is not None:
                 filepath_list, data = preloaded
@@ -139,16 +139,6 @@ class ModuleYamlShow(ModuleYamlBase):
                     @task
                     def UpdateSeason(metadata=metadata, data=data, media=media, metadata_season=metadata_season, media_season_index=media_season_index, is_primary=is_primary, clean_yaml_media=clean_yaml_media, image_timeout=image_timeout):
                         data_season = data['seasons'][str(media_season_index)]
-                        value = self.get(data_season, 'title', None)
-                        if value is not None:
-                            #metadata_season.title = value
-                            self.set_season_info_by_web(media, media_season_index,  title=value)
-
-                        value = self.get(data_season, 'summary', None)
-                        if value is not None:
-                            #metadata_season.summary = value
-                            self.set_season_info_by_web(media, media_season_index, summary=value)
-
                         self.set_data_media(metadata_season, data_season, 'posters', is_primary, clean_if_loaded=clean_yaml_media, timeout=image_timeout)
                         self.set_data_media(metadata_season, data_season, 'art', is_primary, clean_if_loaded=clean_yaml_media, timeout=image_timeout)
                         self.set_data_extras(metadata_season, data_season, 'extras', is_primary)
@@ -171,6 +161,8 @@ class ModuleYamlShow(ModuleYamlBase):
                             self.set_data_person(metadata_episode, data, 'directors', is_primary)
                             self.set_data_extras(metadata_episode, data_episode, 'extras', is_primary)
                             self.set_data_media(metadata_episode, data_episode, 'thumbs', is_primary, clean_if_loaded=clean_yaml_media, timeout=image_timeout)
+
+            self.update_season_info(media, data, force=remote_updated)
         except Exception as e:
             Log.Exception('')
 
@@ -332,22 +324,51 @@ class ModuleYamlShow(ModuleYamlBase):
                 data[key] = value
 
 
-    def set_season_info_by_web(self, media, media_season_index, title=None, summary=None):
-        if title and summary:
-            return
-        url = 'http://127.0.0.1:32400/library/metadata/%s' % media.id
-        data = JSON.ObjectFromURL(url)
-        section_id = data['MediaContainer']['librarySectionID']
-        #token = Request.Headers['X-Plex-Token']
-        token = self.get_token()
-        media_season_id = media.seasons[media_season_index].id
+    # 시즌 제목·줄거리는 Plex에 직접 저장. DB가 바쁘면 오래 걸리므로 다른 값만 한 시즌씩 저장
+    # force: 원격 모듈이 방금 시즌 정보를 저장한 경우 비교하지 않고 저장
+    def update_season_info(self, media, data, force=False):
+        try:
+            wanted = []
+            for media_season_index in sorted(media.seasons):
+                data_season = data['seasons'].get(str(media_season_index))
+                if data_season is None:
+                    continue
+                info = {}
+                for field in ['title', 'summary']:
+                    value = self.get(data_season, field, None)
+                    if value is not None and value != 'null':
+                        info[field] = value
+                if info:
+                    wanted.append((media_season_index, info))
+            if not wanted:
+                return
 
-        url = 'http://127.0.0.1:32400/library/sections/%s/all?type=3&id=%s&X-Plex-Token=%s' % (section_id, media_season_id, token)
-        if title is not None:
-            url = '%s&title.value=%s' % (url, String.Quote(title.encode('utf8')))
-        if summary is not None:
-            url = '%s&summary.value=%s' % (url, String.Quote(summary.encode('utf8')))
+            container = JSON.ObjectFromURL('http://127.0.0.1:32400/library/metadata/%s/children' % media.id)['MediaContainer']
+            section_id = container['librarySectionID']
+            current = {}
+            for season in container.get('Metadata') or []:
+                current[str(season.get('ratingKey'))] = season
 
-        request = PutRequest(url)
-        response = urllib2.urlopen(request)
+            started = time.time()
+            for media_season_index, info in wanted:
+                season = current.get(str(media.seasons[media_season_index].id))
+                if season is not None and not force:
+                    info = dict((field, value) for field, value in info.items() if (season.get(field) or '').strip() != value.strip())
+                if not info:
+                    continue
+                if time.time() - started > 60:
+                    Log.Error('시즌 정보 저장 지연, 나머지는 다음 새로고침에서 저장: %s', media_season_index)
+                    break
+                try:
+                    self.set_season_info_by_web(media, media_season_index, section_id, info)
+                except Exception as e:
+                    Log.Error('시즌 정보 저장 실패: %s %s', media_season_index, str(e))
+        except Exception as e:
+            Log.Exception(str(e))
 
+
+    def set_season_info_by_web(self, media, media_season_index, section_id, info):
+        url = 'http://127.0.0.1:32400/library/sections/%s/all?type=3&id=%s&X-Plex-Token=%s' % (section_id, media.seasons[media_season_index].id, self.get_token())
+        for field, value in info.items():
+            url = '%s&%s.value=%s' % (url, field, String.Quote(value.encode('utf8')))
+        urllib2.urlopen(PutRequest(url))
